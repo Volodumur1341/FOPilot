@@ -1,0 +1,30 @@
+<svg viewBox="0 0 406 329" xmlns="http://www.w3.org/2000/svg" fill="none">
+  <defs>
+    <linearGradient id="plane" x1="62" y1="272" x2="351" y2="27" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#4F46E5"/>
+      <stop offset=".48" stop-color="#3B82F6"/>
+      <stop offset="1" stop-color="#34D399"/>
+    </linearGradient>
+    <linearGradient id="leftFacet" x1="41" y1="140" x2="208" y2="190" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#6366F1"/>
+      <stop offset="1" stop-color="#2563EB"/>
+    </linearGradient>
+    <linearGradient id="rightFacet" x1="255" y1="76" x2="254" y2="290" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#34D399"/>
+      <stop offset=".48" stop-color="#38BDF8"/>
+      <stop offset="1" stop-color="#4F46E5"/>
+    </linearGradient>
+    <linearGradient id="arrow" x1="79" y1="166" x2="280" y2="91" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#818CF8"/>
+      <stop offset="1" stop-color="#5EEAD4"/>
+    </linearGradient>
+  </defs>
+  <path d="M40 140 352 26 254 290 207 224 134 285 123 194 40 140Z" fill="url(#plane)"/>
+  <path d="m41 140 169-6-86 60-83-54Z" fill="url(#leftFacet)" opacity=".84"/>
+  <path d="m124 194 86-60-48 85-27 65-11-90Z" fill="#3730A3" opacity=".58"/>
+  <path d="m162 219 76-61 16 132-46-66-46-5Z" fill="#2563EB" opacity=".62"/>
+  <path d="m352 26-58 51-38 213 14-137-15-17-16 25-2-42 57-43-31 0 39-35 50-15Z" fill="url(#rightFacet)" opacity=".72"/>
+  <path d="m51 140 159-6 28-19-22-12 77-26-27 78-14-20-17 25 19 124" stroke="url(#arrow)" stroke-width="7" stroke-linecap="square" stroke-linejoin="miter" opacity=".9"/>
+  <path d="m43 140 80 54 11 91 73-61 47 66 98-264-309 114Z" stroke="#A5B4FC" stroke-width="2" stroke-linejoin="miter" opacity=".45"/>
+  <path d="m124 194 86-60m-48 85 46 5m28-66 16 17 15-80" stroke="#A5B4FC" stroke-width="2" stroke-linejoin="miter" opacity=".38"/>
+</svg>

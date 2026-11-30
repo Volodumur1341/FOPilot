@@ -1,0 +1,29 @@
+[
+  {
+    "id": "mono-2026-001",
+    "date": "2026-11-18",
+    "client": "Stripe Inc.",
+    "description": "Зарахування за IT-послуги",
+    "amount": 2100,
+    "currency": "USD",
+    "nbuRate": 41.62
+  },
+  {
+    "id": "mono-2026-002",
+    "date": "2026-11-10",
+    "client": "Outsource Berlin GmbH",
+    "description": "Оплата рахунку за розробку",
+    "amount": 1850,
+    "currency": "EUR",
+    "nbuRate": 48.21
+  },
+  {
+    "id": "mono-2026-003",
+    "date": "2026-10-28",
+    "client": "ТОВ «АйТі Лабс»",
+    "description": "Оплата послуг розробки",
+    "amount": 42000,
+    "currency": "UAH",
+    "nbuRate": 1
+  }
+]
