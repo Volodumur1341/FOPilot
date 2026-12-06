@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client'
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { AppProvider, useApp } from './context/AppContext'
 import { AuthProvider, useAuth } from './context/AuthContext'
+import { CurrencyProvider } from './context/CurrencyContext'
 import { ToastProvider } from './components/UI'
 import Layout from './components/Layout'
 import Landing from './pages/Landing'
@@ -101,5 +102,5 @@ function AppRoutes() {
 }
 
 ReactDOM.createRoot(document.getElementById('root')).render(
-  <React.StrictMode><AuthProvider><BrowserRouter><ToastProvider><AppDataBoundary><AppRoutes /></AppDataBoundary></ToastProvider></BrowserRouter></AuthProvider></React.StrictMode>,
+  <React.StrictMode><AuthProvider><BrowserRouter><ToastProvider><AppDataBoundary><CurrencyProvider><AppRoutes /></CurrencyProvider></AppDataBoundary></ToastProvider></BrowserRouter></AuthProvider></React.StrictMode>,
 )

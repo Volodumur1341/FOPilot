@@ -5,6 +5,7 @@ import { useApp } from '../context/AppContext'
 import { useAuth, getAuthErrorMessage } from '../context/AuthContext'
 import { useToast } from './UI'
 import { formatDuration } from '../lib/format'
+import Logo from './Logo'
 
 const primary = [
   { to: '/app', label: 'Дашборд', icon: LayoutDashboard, end: true },
@@ -28,7 +29,7 @@ const moreItems = [
 ]
 
 function Brand() {
-  return <NavLink className="brand" to="/"><span className="brand-mark"><img src="/fopilot-mark.svg" alt="" /></span><span>ФОПілот</span></NavLink>
+  return <NavLink className="brand" to="/"><Logo /></NavLink>
 }
 function NavItems({ items, timerLabel }) {
   return items.map(({ to, label, icon: Icon, end }) => <NavLink key={to} to={to} end={end} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}><Icon size={19} /><span>{label}</span>{to === '/app/time' && timerLabel && <small className="nav-timer-label">{timerLabel}</small>}</NavLink>)
@@ -64,7 +65,7 @@ export default function Sidebar({ profile }) {
     }
   }
   return <><aside className="sidebar"><Brand /><div className="nav-caption">РОБОЧИЙ ПРОСТІР</div><nav><NavItems items={primary} /></nav><div className="sidebar-bottom">{controls}<NavLink to="/app/settings" className="nav-link"><Settings2 size={19} /><span>Налаштування</span></NavLink><div className="profile-chip"><div className="avatar">{profile.avatar ? <img src={profile.avatar} alt="" /> : profile.fullName?.trim()?.[0] || 'Ф'}</div><div><strong>{profile.fullName || 'Мій профіль'}</strong>  <small>ФОП · {profile.group} група</small></div></div><button className="nav-link signout-link" type="button" onClick={leave}><DoorOpen size={19} /><span>Вийти</span></button></div></aside><nav className="mobile-nav" aria-label="Основна навігація"><NavItems items={mobileItems} timerLabel={timerLabel} /><button className={`nav-link mobile-more ${moreOpen || moreIsActive ? 'active' : ''}`} type="button" aria-expanded={moreOpen} aria-controls="mobile-more-menu" onClick={() => setMoreOpen((open) => !open)}><MoreHorizontal size={19} /><span>Ще</span></button></nav>
-    {moreOpen && <div className="mobile-more-backdrop" onMouseDown={(event) => event.target === event.currentTarget && setMoreOpen(false)}><section id="mobile-more-menu" className="mobile-more-sheet" role="dialog" aria-modal="true" aria-label="Додаткове меню"><header><div><b>Ще у ФОПілот</b><small>{profile.fullName || 'Мій профіль'} · ФОП {profile.group} група</small></div><button className="icon-btn" type="button" aria-label="Закрити меню" onClick={() => setMoreOpen(false)}><X size={19} /></button></header>{controls}<nav>{moreItems.map(({ to, label, icon: Icon }) => {
+    {moreOpen && <div className="mobile-more-backdrop" onMouseDown={(event) => event.target === event.currentTarget && setMoreOpen(false)}><section id="mobile-more-menu" className="mobile-more-sheet" role="dialog" aria-modal="true" aria-label="Додаткове меню"><header><div><b>Ще у onlyFOP</b><small>{profile.fullName || 'Мій профіль'} · ФОП {profile.group} група</small></div><button className="icon-btn" type="button" aria-label="Закрити меню" onClick={() => setMoreOpen(false)}><X size={19} /></button></header>{controls}<nav>{moreItems.map(({ to, label, icon: Icon }) => {
       const active = to.includes('?')
         ? `${location.pathname}${location.search}` === to
         : location.pathname === to && !(location.pathname === '/app/settings' && ['billing', 'profile'].includes(activeTab))

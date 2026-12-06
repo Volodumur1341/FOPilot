@@ -3,6 +3,7 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { Building2, Camera, Check, Copy, Moon, Monitor, Sun, UserRound } from 'lucide-react'
 import { useApp } from '../context/AppContext'
 import { getAuthErrorMessage, useAuth } from '../context/AuthContext'
+import { useCurrency } from '../context/CurrencyContext'
 import { Modal, useToast } from '../components/UI'
 import { getTaxConfigForGroup } from '../lib/taxes'
 import { PasswordStrength } from '../components/auth/AuthComponents'
@@ -16,6 +17,11 @@ const tabs = [
   { id: 'security', label: 'Безпека' },
 ]
 const validTabs = new Set(tabs.map((tab) => tab.id))
+const displayCurrencyOptions = [
+  { code: 'UAH', symbol: '₴', name: 'Гривня' },
+  { code: 'USD', symbol: '$', name: 'Долар США' },
+  { code: 'EUR', symbol: '€', name: 'Євро' },
+]
 const kvedOptions = [
   ['62.01', 'Комп’ютерне програмування'],
   ['62.02', 'Консультування з питань інформатизації'],
@@ -176,6 +182,7 @@ export default function Settings() {
   const app = useApp()
   const { user, signOut } = useAuth()
   const notify = useToast()
+  const { displayCurrency, setDisplayCurrency } = useCurrency()
   const navigate = useNavigate()
   const location = useLocation()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -344,6 +351,15 @@ export default function Settings() {
           <FormField id="settings-theme" label="Тема інтерфейсу" className="settings-theme-field">
             <div className="settings-theme-select"><select id="settings-theme" value={draft.theme} onChange={(event) => setField('theme', event.target.value)}><option value="dark">Темна</option><option value="light">Світла</option><option value="system">Системна</option></select><span aria-hidden="true">{draft.theme === 'light' ? <Sun size={16} /> : draft.theme === 'dark' ? <Moon size={16} /> : <Monitor size={16} />}</span></div>
           </FormField>
+          <fieldset className="settings-currency-field">
+            <legend>Валюта відображення сум</legend>
+            <div className="settings-currency-options" role="group" aria-label="Валюта відображення сум">
+              {displayCurrencyOptions.map(({ code, symbol, name }) => <button key={code} type="button" aria-pressed={displayCurrency === code} className={displayCurrency === code ? 'active' : ''} onClick={() => setDisplayCurrency(code)}>
+                <b>{code}</b><span>{symbol} · {name}</span>
+              </button>)}
+            </div>
+            <small>Усі суми на дашборді, у звітах та інвойсах автоматично конвертуватимуться за актуальним курсом НБУ.</small>
+          </fieldset>
         </section>
 
         <section className="panel settings-card">

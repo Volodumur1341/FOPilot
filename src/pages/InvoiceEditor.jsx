@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, Check, Clock3, Download, Mail, Plus, Trash2 } from 'lucide-react'
 import { useApp } from '../context/AppContext'
+import { useCurrency } from '../context/CurrencyContext'
 import { Badge, EmptyState, Modal, useToast } from '../components/UI'
 import { formatDate, formatMoney, toDateInput } from '../lib/format'
 import { createInvoiceDraft, invoiceSubtotal, invoiceTax, invoiceTotal } from '../lib/invoices'
@@ -15,13 +16,21 @@ const translations = {
 }
 
 function InvoicePreview({ invoice, profile, client, nbuRate, rateSource = 'НБУ' }) {
+  const { displayCurrency, formatDisplayMoney } = useCurrency()
   const text = translations[invoice.lang] || translations.EN
+  const invoiceCurrency = invoice.currency || 'UAH'
   const subtotal = invoiceSubtotal(invoice)
+  const displayEquivalent = (amount) => displayCurrency !== invoiceCurrency
+    ? <small className="display-currency-equivalent">≈ {formatDisplayMoney(amount, invoiceCurrency)}</small>
+    : null
   return <article className="invoice-paper print-invoice">
     <header className="paper-header"><div><div className="paper-brand">{profile.fullName || 'ФОП'}</div><p>{profile.address}</p><p>{profile.rnokpp && `РНОКПП ${profile.rnokpp}`}</p></div><h2>{text.invoice}</h2></header>
     <div className="paper-billto"><div><span>{text.billTo}</span><b>{client?.name || '—'}</b><small>{client?.country || ''}{client?.email ? ` · ${client.email}` : ''}</small></div><div className="paper-invoice-meta"><div><span>{text.number}</span><b>{invoice.number}</b></div><div><span>{text.issue}</span><b>{formatDate(invoice.issueDate, { short: true })}</b></div><div><span>{text.due}</span><b>{formatDate(invoice.dueDate, { short: true })}</b></div></div></div>
-    <table className="paper-table"><thead><tr><th>{text.description}</th><th>{text.quantity}</th><th>{text.rate}</th><th>{text.amount}</th></tr></thead><tbody>{invoice.items.map((item, index) => <tr key={index}><td>{item.desc || '—'}</td><td>{item.qty} {item.unit}</td><td>{formatMoney(item.rate, invoice.currency)}</td><td>{formatMoney(Number(item.qty || 0) * Number(item.rate || 0), invoice.currency)}</td></tr>)}</tbody></table>
-    <div className="paper-summary"><div><span>{text.subtotal}</span><b>{formatMoney(subtotal, invoice.currency)}</b></div>{Number(invoice.discount) > 0 && <div><span>{text.discount}</span><b>−{formatMoney(invoice.discount, invoice.currency)}</b></div>}{Number(invoice.taxRate) > 0 && <div><span>{text.tax} ({invoice.taxRate}%)</span><b>{formatMoney(invoiceTax(invoice), invoice.currency)}</b></div>}<div className="paper-total"><span>{text.total}</span><b>{formatMoney(invoiceTotal(invoice), invoice.currency)}</b></div>{Number.isFinite(nbuRate) && invoice.currency !== 'UAH' && <small>≈ {formatMoney(invoiceTotal(invoice) * nbuRate)} · курс {rateSource} {nbuRate.toFixed(4)} UAH/{invoice.currency}</small>}</div>
+    <table className="paper-table"><thead><tr><th>{text.description}</th><th>{text.quantity}</th><th>{text.rate}</th><th>{text.amount}</th></tr></thead><tbody>{invoice.items.map((item, index) => {
+      const amount = Number(item.qty || 0) * Number(item.rate || 0)
+      return <tr key={index}><td>{item.desc || '—'}</td><td>{item.qty} {item.unit}</td><td>{formatMoney(item.rate, invoiceCurrency)}{displayEquivalent(item.rate)}</td><td>{formatMoney(amount, invoiceCurrency)}{displayEquivalent(amount)}</td></tr>
+    })}</tbody></table>
+    <div className="paper-summary"><div><span>{text.subtotal}</span><b>{formatMoney(subtotal, invoiceCurrency)}{displayEquivalent(subtotal)}</b></div>{Number(invoice.discount) > 0 && <div><span>{text.discount}</span><b>−{formatMoney(invoice.discount, invoiceCurrency)}{displayEquivalent(invoice.discount)}</b></div>}{Number(invoice.taxRate) > 0 && <div><span>{text.tax} ({invoice.taxRate}%)</span><b>{formatMoney(invoiceTax(invoice), invoiceCurrency)}{displayEquivalent(invoiceTax(invoice))}</b></div>}<div className="paper-total"><span>{text.total}</span><b>{formatMoney(invoiceTotal(invoice), invoiceCurrency)}{displayEquivalent(invoiceTotal(invoice))}</b></div>{Number.isFinite(nbuRate) && invoiceCurrency !== 'UAH' && <small>≈ {formatMoney(invoiceTotal(invoice) * nbuRate)} · курс {rateSource} {nbuRate.toFixed(4)} UAH/{invoiceCurrency}</small>}</div>
     <footer className="paper-footer"><span>{text.bank}</span><b>{invoice.bankAccountType}: {invoice.bankAccount || '—'}</b><p>{text.thanks}</p></footer>
   </article>
 }
@@ -29,6 +38,7 @@ function InvoicePreview({ invoice, profile, client, nbuRate, rateSource = 'НБ�
 export default function InvoiceEditor() {
   const { id } = useParams()
   const app = useApp()
+  const { displayCurrency, formatDisplayMoney } = useCurrency()
   const location = useLocation()
   const navigate = useNavigate()
   const notify = useToast()
@@ -150,7 +160,7 @@ export default function InvoiceEditor() {
       {!autoNbuRate && invoice.currency !== 'UAH' && <label className="manual-nbu-rate">Ручний курс до гривні<input type="number" min="0.0001" step="0.0001" value={invoice.manualNbuRate || ''} onChange={(event) => set('manualNbuRate', event.target.value)} placeholder="Наприклад, 41.5000" /><small>Курс буде використано для попереднього перегляду та обліку доходу.</small></label>}
       <div className="form-grid bank-fields"><label>Рахунок для оплати<select value={invoice.bankAccountType || 'IBAN'} onChange={(e) => { const type = e.target.value; setInvoice((current) => ({ ...current, bankAccountType: type, bankAccount: type === 'IBAN' ? app.profile.iban || '' : app.profile.swift || '' })) }}><option value="IBAN">IBAN</option><option value="SWIFT">SWIFT</option></select></label><label>{invoice.bankAccountType || 'IBAN'} реквізити<input value={invoice.bankAccount || ''} onChange={(e) => set('bankAccount', e.target.value)} placeholder={invoice.bankAccountType === 'SWIFT' ? 'SWIFT / BIC' : 'UA00 0000 0000 0000 0000 0000 0000'} /></label></div>
       {invoice.status !== 'paid' && <div className="invoice-save-actions"><button type="submit" className="button button-secondary"><Check size={15} />{existing?.status === 'sent' ? 'Зберегти зміни' : 'Зберегти як чернетку'}</button><button type="button" className="button button-primary" onClick={(event) => save(event, 'sent')}><Mail size={15} /> Надіслати клієнту</button></div>}
-    </form><div className="invoice-preview-column"><div className="preview-toolbar"><span>Попередній перегляд</span><button className="button button-secondary button-small" onClick={() => window.print()}><Download size={14} /> PDF / Друк</button></div><InvoicePreview invoice={invoice} profile={app.profile} client={selectedClient} nbuRate={previewRate} rateSource={autoNbuRate ? 'НБУ' : 'вручну'} /><div className="preview-total-card"><span>Підсумок</span><b>{formatMoney(invoiceTotal(invoice), invoice.currency)}</b><small>{previewRate ? `≈ ${formatMoney(invoiceTotal(invoice) * previewRate)} за курсом ${autoNbuRate ? 'НБУ' : 'вручну'}` : invoice.currency === 'UAH' ? 'Валюта рахунку — гривня' : 'Вкажіть ручний курс'}</small></div></div></div>
+    </form><div className="invoice-preview-column"><div className="preview-toolbar"><span>Попередній перегляд</span><button className="button button-secondary button-small" onClick={() => window.print()}><Download size={14} /> PDF / Друк</button></div><InvoicePreview invoice={invoice} profile={app.profile} client={selectedClient} nbuRate={previewRate} rateSource={autoNbuRate ? 'НБУ' : 'вручну'} /><div className="preview-total-card"><span>Підсумок · {displayCurrency}</span><b>{formatDisplayMoney(invoiceTotal(invoice), invoice.currency || 'UAH')}</b><small>{formatMoney(invoiceTotal(invoice), invoice.currency)} · валюта інвойсу</small></div></div></div>
   </div>
 }
 

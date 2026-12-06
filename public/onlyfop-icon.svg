@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="onlyfop-gradient" x1="10" y1="53" x2="54" y2="10" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#5865F2"/>
+      <stop offset="1" stop-color="#9065FF"/>
+    </linearGradient>
+  </defs>
+  <path d="M37 10H17a7 7 0 0 0-7 7v29a7 7 0 0 0 7 7h12" stroke="url(#onlyfop-gradient)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M17 21h15M17 29h11" stroke="url(#onlyfop-gradient)" stroke-width="4.5" stroke-linecap="round"/>
+  <path d="m27 47 26-26m-14 0h14v14" stroke="url(#onlyfop-gradient)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

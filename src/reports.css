@@ -50,7 +50,7 @@
 .reports-side-stack { display: grid; grid-template-rows: 1fr 1fr; gap: 14px; }
 .reports-donut-layout { display: grid; grid-template-columns: minmax(105px, .85fr) minmax(0, 1fr); align-items: center; gap: 4px; padding: 0 12px 13px; }
 .reports-donut-chart { position: relative; min-width: 0; }
-.reports-donut-total { position: absolute; top: 50%; left: 50%; max-width: 100px; overflow: hidden; color: #e2e8f0; font-size: 12px; font-weight: 650; text-align: center; text-overflow: ellipsis; white-space: nowrap; transform: translate(-50%, -50%); font-variant-numeric: tabular-nums; }
+.reports-donut-total { position: absolute; z-index: 0; top: 50%; left: 50%; max-width: 100px; overflow: hidden; color: #e2e8f0; font-size: 12px; font-weight: 650; text-align: center; text-overflow: ellipsis; white-space: nowrap; transform: translate(-50%, -50%); font-variant-numeric: tabular-nums; pointer-events: none; }
 .reports-client-legend { display: grid; gap: 10px; min-width: 0; }
 .reports-client-legend > div { display: grid; grid-template-columns: 7px minmax(0, 1fr) auto; align-items: center; gap: 7px; color: #a6b2c2; font-size: 9px; }
 .reports-client-legend span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

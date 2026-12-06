@@ -70,7 +70,7 @@ export default function Taxes() {
 
   const downloadReceipt = (event) => {
     const receipt = {
-      service: 'ФОПілот · демонстраційна квитанція',
+      service: 'onlyFOP · демонстраційна квитанція',
       type: event.type,
       period: event.period,
       paidAt: event.payment.paidAt,

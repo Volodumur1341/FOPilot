@@ -17,7 +17,7 @@ export function useTimer(runningTimer) {
     if (runningTimer && !runningTimer.pausedAt) {
       const seconds = Math.floor(elapsed / 1000)
       const time = `${String(Math.floor(seconds / 3600)).padStart(2, '0')}:${String(Math.floor((seconds % 3600) / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`
-      document.title = `● ${time} · ФОПілот`
+      document.title = `● ${time} · onlyFOP`
     } else document.title = originalTitle.current
   }, [runningTimer, elapsed])
   useEffect(() => () => { document.title = originalTitle.current }, [])

@@ -37,6 +37,15 @@
 .settings-theme-select { position: relative; }
 .settings-theme-select select { padding-right: 38px; }
 .settings-theme-select > span { position: absolute; top: 50%; right: 12px; display: grid; color: #a7a3ff; transform: translateY(-50%); pointer-events: none; }
+.settings-currency-field { display: grid; gap: 8px; max-width: 560px; padding: 0; margin: 18px 0 0; border: 0; }
+.settings-currency-field legend { padding: 0; margin-bottom: 8px; color: #b6c1d1; font-size: 10px; font-weight: 550; }
+.settings-currency-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 4px; border: 1px solid #29374c; border-radius: 8px; background: #0f172a; }
+.settings-currency-options button { display: grid; justify-items: start; gap: 4px; min-width: 0; padding: 9px 10px; border: 0; border-radius: 8px; color: #aab6c8; background: transparent; text-align: left; transition: background-color 150ms ease, color 150ms ease; }
+.settings-currency-options button b { color: inherit; font-size: 11px; }
+.settings-currency-options button span { overflow: hidden; max-width: 100%; color: inherit; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+.settings-currency-options button.active { color: #fff; background: #4f46e5; }
+.settings-currency-options button:focus-visible { outline: 2px solid #a5b4fc; outline-offset: 2px; }
+.settings-currency-field > small { color: #8492a8; font-size: 9px; font-weight: 400; line-height: 1.5; }
 .settings-group-summary { display: grid; gap: 5px; padding: 11px 12px; margin-top: 9px; border: 1px solid #34365e; border-radius: 9px; color: #d3d5ff; background: #4f46e510; }
 .settings-group-summary b { font-size: 10px; }
 .settings-group-summary span { width: fit-content; padding: 3px 7px; border-radius: 99px; color: #52d9a8; background: #10b98119; font-size: 9px; }

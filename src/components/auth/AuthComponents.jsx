@@ -2,15 +2,15 @@ import { forwardRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Eye, EyeOff, Github } from 'lucide-react'
 import googleIcon from '../../assets/google-icon-logo-svgrepo-com.svg'
+import Logo from '../Logo'
 
 export function AuthLayout({ children }) {
   return <main className="auth-page"><div className="auth-container"><AuthLogo />{children}</div></main>
 }
 
 export function AuthLogo() {
-  return <Link className="auth-logo" to="/" aria-label="ФОПілот — на головну">
-    <span className="auth-logo-icon"><img src="/fopilot-mark.svg" alt="" /></span>
-    <span className="auth-logo-copy"><b>ФОПілот</b><small>Beta <i /> ФОП 3 група</small></span>
+  return <Link className="auth-logo" to="/" aria-label="onlyFOP — на головну">
+    <Logo subtitle="Beta · ФОП 3 група" />
   </Link>
 }
 

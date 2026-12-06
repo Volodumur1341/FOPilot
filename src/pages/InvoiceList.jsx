@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Download, Mail, Plus, Search, Check, Pencil } from 'lucide-react'
 import { useApp } from '../context/AppContext'
+import { useCurrency } from '../context/CurrencyContext'
 import { Badge, EmptyState, useToast } from '../components/UI'
 import { formatDate, formatMoney, toDateInput } from '../lib/format'
 import { invoiceStatus, invoiceTotal } from '../lib/invoices'
@@ -11,6 +12,7 @@ const labels = { draft: 'Чернетка', sent: 'Надіслано', overdue:
 const tones = { draft: 'neutral', sent: 'amber', overdue: 'coral', paid: 'green' }
 export default function InvoiceList() {
   const app = useApp()
+  const { formatDisplayMoney } = useCurrency()
   const navigate = useNavigate()
   const notify = useToast()
   const [filter, setFilter] = useState('all')
@@ -59,7 +61,7 @@ export default function InvoiceList() {
     {visible.length ? <div className="table-scroll"><table><thead><tr><th>Номер</th><th>Клієнт</th><th>Виставлено</th><th>Термін оплати</th><th>Сума</th><th>Статус</th><th>Дії</th></tr></thead><tbody>{visible.map((invoice) => {
       const status = invoiceStatus(invoice)
       const client = app.clients.find((item) => item.id === invoice.clientId)
-      return <tr key={invoice.id}><td data-label="Номер"><Link className="table-link" to={`/app/invoices/${invoice.id}`}>{invoice.number}</Link></td><td data-label="Клієнт">{client?.name || '—'}</td><td data-label="Виставлено">{formatDate(invoice.issueDate, { short: true })}</td><td data-label="Термін оплати">{formatDate(invoice.dueDate, { short: true })}</td><td data-label="Сума" className="table-amount">{formatMoney(invoiceTotal(invoice), invoice.currency)}</td><td data-label="Статус"><Badge tone={tones[status]}>{labels[status]}</Badge></td><td data-label="Дії"><div className="row-actions">{status === 'draft' && <Link className="icon-btn" title="Редагувати" aria-label="Редагувати інвойс" to={`/app/invoices/${invoice.id}`}><Pencil size={15} /></Link>}{status === 'paid' && <button className="icon-btn" title="Завантажити PDF" aria-label="Завантажити PDF" onClick={() => navigate(`/app/invoices/${invoice.id}?print=1`)}><Download size={15} /></button>}{(status === 'sent' || status === 'overdue') && <><button className="icon-btn" title="Нагадати" aria-label="Нагадати клієнту" onClick={() => remind(invoice)}><Mail size={15} /></button><button className="button button-secondary button-small" onClick={() => markPaid(invoice)}><Check size={14} /> Позначити оплаченим</button></>}</div></td></tr>
+      return <tr key={invoice.id}><td data-label="Номер"><Link className="table-link" to={`/app/invoices/${invoice.id}`}>{invoice.number}</Link></td><td data-label="Клієнт">{client?.name || '—'}</td><td data-label="Виставлено">{formatDate(invoice.issueDate, { short: true })}</td><td data-label="Термін оплати">{formatDate(invoice.dueDate, { short: true })}</td><td data-label="Сума" className="table-amount">{formatDisplayMoney(invoiceTotal(invoice), invoice.currency)}</td><td data-label="Статус"><Badge tone={tones[status]}>{labels[status]}</Badge></td><td data-label="Дії"><div className="row-actions">{status === 'draft' && <Link className="icon-btn" title="Редагувати" aria-label="Редагувати інвойс" to={`/app/invoices/${invoice.id}`}><Pencil size={15} /></Link>}{status === 'paid' && <button className="icon-btn" title="Завантажити PDF" aria-label="Завантажити PDF" onClick={() => navigate(`/app/invoices/${invoice.id}?print=1`)}><Download size={15} /></button>}{(status === 'sent' || status === 'overdue') && <><button className="icon-btn" title="Нагадати" aria-label="Нагадати клієнту" onClick={() => remind(invoice)}><Mail size={15} /></button><button className="button button-secondary button-small" onClick={() => markPaid(invoice)}><Check size={14} /> Позначити оплаченим</button></>}</div></td></tr>
     })}</tbody></table></div> : <EmptyState title={app.invoices.length ? 'Нічого не знайдено' : 'Інвойсів ще немає'} description={app.invoices.length ? 'Змініть фільтри або пошуковий запит.' : 'Створіть перший інвойс, щоб виставити рахунок клієнту.'} action={!app.invoices.length && <Link className="button button-primary" to="/app/invoices/new"><Plus size={16} /> Створити перший інвойс</Link>} />}
   </section>
 }

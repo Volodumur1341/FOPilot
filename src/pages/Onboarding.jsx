@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, Check } from 'lucide-react'
 import { useApp } from '../context/AppContext'
 import { useToast } from '../components/UI'
+import Logo from '../components/Logo'
 
 const blankClient = { name: '', country: '', currency: 'USD', email: '', contract: '', rate: 50 }
 
@@ -34,7 +35,7 @@ export default function Onboarding() {
     if (firstClient.name.trim()) {
       app.addClient({ ...firstClient, name: firstClient.name.trim(), rate: Number(firstClient.rate) })
     }
-    notify('Профіль збережено. Вітаємо у ФОПілоті!')
+    notify('Профіль збережено. Вітаємо в onlyFOP!')
     let destination = '/app'
     try {
       const requestedPath = sessionStorage.getItem('fopilot:auth-next')
@@ -58,7 +59,7 @@ export default function Onboarding() {
     'Додайте першого клієнта або завершіть налаштування пізніше.',
   ]
 
-  return <main className="onboarding-screen"><div className="onboarding-card onboarding-wide"><Link className="brand onboarding-brand" to="/"><span className="brand-mark"><img src="/fopilot-mark.svg" alt="" /></span><span>ФОПілот</span></Link>
+  return <main className="onboarding-screen"><div className="onboarding-card onboarding-wide"><Link className="brand onboarding-brand" to="/"><Logo /></Link>
     <div className="steps onboarding-steps" aria-label={`Крок ${step} з 4`}>{[1, 2, 3, 4].map((number) => <span key={number} className={step >= number ? 'current' : ''}>{number}</span>)}</div><div className="onboarding-progress"><i style={{ width: `${step / 4 * 100}%` }} /></div>
     <p className="step-count">КРОК {step} З 4</p><form onSubmit={continueStep}><h1>{title[step - 1]}</h1><p className="form-description">{description[step - 1]}</p>
       {step === 1 && <><label>Тип діяльності<select value={form.activity} onChange={(event) => set('activity', event.target.value)}><option>IT-фрилансер</option><option>Розробник програмного забезпечення</option><option>Дизайнер / консультант</option><option>Інше</option></select></label><label>Група ФОП<select value={form.group} onChange={(event) => set('group', Number(event.target.value))}><option value="3">3 група · єдиний податок</option></select></label><div className="ready-panel"><span><Check size={20} /></span><div><b>Розрахунки для ФОП 3 групи</b><p>ЄП, військовий збір та ЄСВ рахуватимуться з ваших доходів.</p></div></div></>}
