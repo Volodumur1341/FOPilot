@@ -1,20 +1,34 @@
-import { createContext, useContext, useMemo } from 'react'
+import { createContext, useContext, useEffect, useMemo } from 'react'
 import { useLocalStorage } from '../hooks/useLocalStorage'
 import { useTimer } from '../hooks/useTimer'
 import { invoiceTotal } from '../lib/invoices'
 import { toDateInput } from '../lib/format'
 import { createId } from '../lib/id'
+import { createInvoiceFromRecurring, getNextRecurringDate, processDueRecurringInvoices, recurringFrequencies } from '../lib/recurringInvoices'
+import { getFopDataStorageKey, useFop } from './FopContext'
 
 const AppContext = createContext(null)
 const thisYear = new Date().getFullYear()
 const id = createId
+const teamTaskStatuses = ['todo', 'in_progress', 'done']
+const teamMemberRoles = ['admin', 'member', 'viewer']
 
-function seedData(user) {
-  let selectedPlan = user ? 'pro' : 'free'
+function assertBusinessPlan(profile) {
+  if (profile?.plan !== 'business') throw new Error('Функції команди доступні лише в тарифі Business')
+}
+
+function requireTeam(teams, teamId) {
+  const team = teams.find((item) => item.id === teamId)
+  if (!team) throw new Error('Команду не знайдено')
+  return team
+}
+
+function seedData(user, fopRecord, userPlan) {
+  let selectedPlan = userPlan || (user ? 'pro' : 'free')
   const trialEndsAt = user ? new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString() : ''
   try {
     const pendingPlan = localStorage.getItem('fopilot:pending-plan')
-    if (user && ['pro', 'business'].includes(pendingPlan)) selectedPlan = pendingPlan
+    if (!userPlan && user && ['pro', 'business'].includes(pendingPlan)) selectedPlan = pendingPlan
   } catch (error) {
     console.error('Не вдалося прочитати обраний тариф', error)
   }
@@ -58,8 +72,47 @@ function seedData(user) {
       id: id(), date: toDateInput(date), clientId: client.id, description: 'Оплата за послуги розробки',
       amount, currency: client.currency, nbuRate, amountUAH: Math.round(amount * nbuRate),
       source: 'bank', invoiceId: '', document: '',
+      bankRate: client.currency === 'UAH' ? 1 : nbuRate - (index % 2 ? 0.18 : 0.07),
+      commissionType: 'percent',
+      commissionValue: index % 2 ? 0.8 : 0.5,
     }
   })
+  const expenses = [
+    { id: id(), name: 'Cursor Pro', category: 'software', amount: 20, currency: 'USD', date: `${thisYear}-01-01`, recurringMonthly: true },
+    { id: id(), name: 'ChatGPT Plus', category: 'software', amount: 20, currency: 'USD', date: `${thisYear}-01-01`, recurringMonthly: true },
+    { id: id(), name: 'Figma Professional', category: 'software', amount: 15, currency: 'USD', date: `${thisYear}-01-01`, recurringMonthly: true },
+    { id: id(), name: 'Хмарний хостинг', category: 'software', amount: 12, currency: 'USD', date: `${thisYear}-01-01`, recurringMonthly: true },
+    { id: id(), name: 'Коворкінг', category: 'office', amount: 4500, currency: 'UAH', date: `${thisYear}-02-12`, recurringMonthly: false },
+  ]
+  const recurringInvoiceDate = getNextRecurringDate({ frequency: 'monthly', dayOfMonth: 1 })
+  const recurringInvoices = [{
+    id: id(),
+    invoice: {
+      id: id(),
+      number: `REC-${thisYear}-001`,
+      clientId: clients[0].id,
+      currency: 'USD',
+      lang: 'EN',
+      status: 'draft',
+      issueDate: toDateInput(),
+      dueDate: toDateInput(new Date(Date.now() + 14 * 24 * 60 * 60 * 1000)),
+      items: [{ desc: 'Щомісячна підтримка та розробка', qty: 20, unit: 'год', rate: 65 }],
+      discount: 0,
+      taxRate: 0,
+      bankAccountType: 'IBAN',
+      bankAccount: '',
+      paidAt: '',
+    },
+    frequency: 'monthly',
+    dayOfMonth: 1,
+    dayOfWeek: 1,
+    nextIssueDate: recurringInvoiceDate,
+    endDate: '',
+    autoSendEmail: true,
+    status: 'active',
+    createdAt: new Date().toISOString(),
+  }]
+  const currentQuarter = Math.floor(new Date().getMonth() / 3) + 1
   const week = new Date()
   week.setDate(week.getDate() - (week.getDay() + 6) % 7)
   week.setHours(0, 0, 0, 0)
@@ -77,24 +130,61 @@ function seedData(user) {
   ]
   return {
     profile: {
-      fullName: user?.displayName || '', email: user?.email || '', avatar: user?.photoURL || '', rnokpp: '', iban: '', swift: '',
-      kved: '62.01', group: 3, activity: 'IT-фрилансер', currency: 'USD', bankName: '', syncMonobank: false, address: '',
+      fullName: fopRecord?.fullName || user?.displayName || '', email: user?.email || '', avatar: user?.photoURL || '', rnokpp: fopRecord?.rnokpp || '', iban: fopRecord?.iban || '', swift: '',
+      kved: fopRecord?.kved || '62.01', group: Number(fopRecord?.group) || 3, activity: 'IT-фрилансер', currency: fopRecord?.currency || 'USD', bankName: '', syncMonobank: false, address: '',
       vatPayer: false, receivesFx: true, theme: 'dark', telegram: { username: '', connected: false },
       settings: { telegramTaxReminders: false, syncMonobank: false, autoNbuRate: true },
-      plan: selectedPlan, trialEndsAt, onboarded: false,
+      plan: selectedPlan, trialEndsAt, onboarded: Boolean(fopRecord && fopRecord.id !== 'primary'),
     },
-    clients, invoices, timeEntries, runningTimer: null, incomes, payments: [],
+    clients, invoices, timeEntries, runningTimer: null, incomes, payments: [], teams: [],
+    recurringInvoices,
+    expenses,
+    taxReserveContributions: [{
+      id: id(),
+      period: `${thisYear}-Q${currentQuarter}`,
+      amount: 12000,
+      createdAt: new Date().toISOString(),
+      note: 'Демо-відкладання',
+    }],
   }
 }
 
-export function AppProvider({ children, user }) {
-  const storageKey = user?.uid ? `fopilot:${user.uid}:data-v1` : 'fopilot:guest:data-v1'
-  const [state, setData] = useLocalStorage(storageKey, () => seedData(user))
+export function AppProvider({ children, user, fopId = 'primary' }) {
+  const fopContext = useFop()
+  const fopRecord = fopContext.fops.find((fop) => fop.id === fopId) || fopContext.activeFop
+  const storageKey = getFopDataStorageKey(user?.uid, fopId)
+  const [state, setData] = useLocalStorage(storageKey, () => seedData(user, fopRecord, fopContext.userPlan))
   const timerMs = useTimer(state.runningTimer)
-  const update = (patch) => setData((current) => ({ ...(current || state), ...patch }))
+  const assertOwnerMode = () => {
+    if (fopContext.isAccountantView) throw new Error('Недоступно в режимі бухгалтера')
+  }
+  const update = (patch) => {
+    assertOwnerMode()
+    setData((current) => ({ ...(current || state), ...patch }))
+  }
+
+  useEffect(() => {
+    if (fopContext.isAccountantView) return
+    setData((current) => {
+      const normalized = {
+        ...(current || seedData(user, fopRecord, fopContext.userPlan)),
+        recurringInvoices: current?.recurringInvoices || [],
+        expenses: current?.expenses || [],
+        taxReserveContributions: current?.taxReserveContributions || [],
+      }
+      return processDueRecurringInvoices(normalized)
+    })
+  }, [storageKey, fopContext.isAccountantView])
+
+  useEffect(() => {
+    fopContext.syncActiveFop(state.profile)
+  }, [state.profile, fopContext.syncActiveFop])
 
   const actions = {
-    updateProfile: (profile) => update({ profile: { ...state.profile, ...profile } }),
+    updateProfile: (profile) => {
+      if (profile.plan) fopContext.setUserPlan(profile.plan)
+      update({ profile: { ...state.profile, ...profile, plan: profile.plan || fopContext.userPlan } })
+    },
     addClient: (client) => update({ clients: [{ ...client, id: id(), status: 'active' }, ...state.clients] }),
     updateClient: (clientId, patch) => update({ clients: state.clients.map((client) => client.id === clientId ? { ...client, ...patch } : client) }),
     addInvoice: (invoice) => update({ invoices: [invoice, ...state.invoices] }),
@@ -114,6 +204,7 @@ export function AppProvider({ children, user }) {
           incomes: [{
             id: id(), date: savedInvoice.paidAt, clientId: invoice.clientId, description: `Оплата інвойсу ${invoice.number}`,
             amount, currency: invoice.currency, nbuRate, amountUAH: Math.round(amount * nbuRate),
+            bankRate: nbuRate, commissionType: 'fixed', commissionValue: 0,
             source: 'invoice', invoiceId: invoice.id, document: '',
           }, ...state.incomes],
         } : {}),
@@ -123,8 +214,132 @@ export function AppProvider({ children, user }) {
     addIncome: (income) => update({ incomes: [{ ...income, id: id() }, ...state.incomes] }),
     addIncomes: (incomes) => update({ incomes: [...incomes, ...state.incomes] }),
     deleteIncome: (incomeId) => update({ incomes: state.incomes.filter((income) => income.id !== incomeId) }),
+    addExpense: (expense) => update({ expenses: [{ ...expense, id: id() }, ...(state.expenses || [])] }),
+    deleteExpense: (expenseId) => update({ expenses: (state.expenses || []).filter((expense) => expense.id !== expenseId) }),
+    addTaxReserveContribution: (period, amount, note = '') => {
+      const numericAmount = Number(amount)
+      if (!/^\d{4}-Q[1-4]$/.test(period)) throw new Error('Вкажіть коректний квартал')
+      if (!Number.isFinite(numericAmount) || numericAmount <= 0) throw new Error('Вкажіть суму більше нуля')
+      const contribution = { id: id(), period, amount: numericAmount, createdAt: new Date().toISOString(), note }
+      update({ taxReserveContributions: [contribution, ...(state.taxReserveContributions || [])] })
+      return contribution
+    },
+    createRecurringInvoice: (recurringData) => {
+      if (!recurringFrequencies.includes(recurringData.frequency)) throw new Error('Оберіть періодичність інвойсу')
+      if (!recurringData.invoice?.clientId || !recurringData.invoice?.items?.length) throw new Error('Для регулярного інвойсу потрібен клієнт і позиція')
+      if (recurringData.frequency === 'weekly'
+        ? !Number.isInteger(Number(recurringData.dayOfWeek)) || Number(recurringData.dayOfWeek) < 0 || Number(recurringData.dayOfWeek) > 6
+        : !Number.isInteger(Number(recurringData.dayOfMonth)) || Number(recurringData.dayOfMonth) < 1 || Number(recurringData.dayOfMonth) > 28) {
+        throw new Error('Вкажіть коректний день виставлення')
+      }
+      if (recurringData.endDate && (!/^\d{4}-\d{2}-\d{2}$/.test(recurringData.endDate)
+        || Number.isNaN(new Date(`${recurringData.endDate}T12:00:00`).getTime()))) throw new Error('Вкажіть коректну дату завершення')
+      const duplicate = (state.recurringInvoices || []).some((item) => item.invoice?.id === recurringData.invoice.id)
+      if (duplicate) throw new Error('Для цього інвойсу вже створено регулярний розклад')
+      const schedule = {
+        ...recurringData,
+        id: id(),
+        nextIssueDate: getNextRecurringDate(recurringData),
+        status: 'active',
+        createdAt: new Date().toISOString(),
+      }
+      if (schedule.endDate && schedule.nextIssueDate > schedule.endDate) throw new Error('Дата завершення має бути після наступного виставлення')
+      update({ recurringInvoices: [schedule, ...(state.recurringInvoices || [])] })
+      return schedule.id
+    },
+    setRecurringInvoiceStatus: (recurringId, status) => {
+      if (!['active', 'paused'].includes(status)) throw new Error('Оберіть коректний статус регулярного інвойсу')
+      const recurring = (state.recurringInvoices || []).find((item) => item.id === recurringId)
+      if (!recurring) throw new Error('Регулярний інвойс не знайдено')
+      if (recurring.status === 'completed') throw new Error('Розклад регулярного інвойсу вже завершено')
+      update({
+        recurringInvoices: (state.recurringInvoices || []).map((item) => item.id === recurringId ? { ...item, status } : item),
+      })
+    },
+    issueRecurringInvoiceNow: (recurringId) => {
+      const recurring = (state.recurringInvoices || []).find((item) => item.id === recurringId)
+      if (!recurring) throw new Error('Регулярний інвойс не знайдено')
+      if (recurring.status === 'completed') throw new Error('Розклад регулярного інвойсу вже завершено')
+      const today = toDateInput()
+      if (recurring.endDate && today > recurring.endDate) throw new Error('Термін дії регулярного інвойсу завершився')
+      if (state.invoices.some((invoice) => invoice.recurringInvoiceId === recurringId && invoice.recurringIssueDate === today)) {
+        throw new Error('Інвойс за сьогодні вже створено')
+      }
+      const invoice = createInvoiceFromRecurring(recurring, state.invoices, today)
+      let nextIssueDate = recurring.nextIssueDate
+      if (nextIssueDate <= today) nextIssueDate = getNextRecurringDate(recurring)
+      const completed = Boolean(recurring.endDate && nextIssueDate > recurring.endDate)
+      update({
+        invoices: [invoice, ...state.invoices],
+        recurringInvoices: (state.recurringInvoices || []).map((item) => item.id === recurringId
+          ? { ...item, nextIssueDate, status: completed ? 'completed' : item.status }
+          : item),
+      })
+      return invoice
+    },
     addPayment: (payment) => update({ payments: [{ ...payment, id: id() }, ...state.payments] }),
-    startTimer: (clientId, title, rate) => update({ runningTimer: { startedAt: new Date().toISOString(), pausedMs: 0, pausedAt: null, clientId, title, rate } }),
+    createTeam: (teamData) => {
+      assertBusinessPlan({ plan: fopContext.userPlan })
+      const team = {
+        ...teamData,
+        id: id(),
+        members: [{
+          id: id(),
+          name: state.profile.fullName || 'Власник',
+          email: state.profile.email || '',
+          role: 'admin',
+          status: 'active',
+        }],
+        tasks: [],
+        createdAt: new Date().toISOString(),
+      }
+      update({ teams: [team, ...(state.teams || [])] })
+      return team.id
+    },
+    inviteTeamMember: (teamId, email, role) => {
+      assertBusinessPlan({ plan: fopContext.userPlan })
+      const teams = state.teams || []
+      const team = requireTeam(teams, teamId)
+      const normalizedEmail = String(email || '').trim().toLowerCase()
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) throw new Error('Введіть коректну email-адресу')
+      if (!teamMemberRoles.includes(role)) throw new Error('Оберіть коректну роль учасника')
+      if (team.members.length >= 5) throw new Error('Досягнуто ліміт тарифу Business (5 осіб)')
+      if (team.members.some((member) => member.email.toLowerCase() === normalizedEmail)) throw new Error('Цю email-адресу вже додано до команди')
+      const member = {
+        id: id(),
+        name: normalizedEmail.split('@')[0],
+        email: normalizedEmail,
+        role,
+        status: 'invited',
+      }
+      update({ teams: teams.map((item) => item.id === teamId ? { ...item, members: [...item.members, member] } : item) })
+      return member
+    },
+    addTeamTask: (teamId, taskData) => {
+      assertBusinessPlan({ plan: fopContext.userPlan })
+      const teams = state.teams || []
+      const team = requireTeam(teams, teamId)
+      if (!team.members.some((member) => member.id === taskData.assigneeId)) throw new Error('Оберіть учасника цієї команди')
+      if (!teamTaskStatuses.includes(taskData.status)) throw new Error('Оберіть коректний статус завдання')
+      const estimatedHours = Number(taskData.estimatedHours)
+      if (!Number.isFinite(estimatedHours) || estimatedHours < 0) throw new Error('Оцінка часу має бути невід’ємним числом')
+      const task = { ...taskData, estimatedHours, id: id(), createdAt: new Date().toISOString() }
+      update({ teams: teams.map((item) => item.id === teamId ? { ...item, tasks: [task, ...item.tasks] } : item) })
+      return task
+    },
+    updateTeamTaskStatus: (teamId, taskId, status) => {
+      assertBusinessPlan({ plan: fopContext.userPlan })
+      if (!teamTaskStatuses.includes(status)) throw new Error('Оберіть коректний статус завдання')
+      const teams = state.teams || []
+      const team = requireTeam(teams, teamId)
+      if (!team.tasks.some((task) => task.id === taskId)) throw new Error('Завдання не знайдено')
+      update({ teams: teams.map((item) => item.id === teamId
+        ? { ...item, tasks: item.tasks.map((task) => task.id === taskId ? { ...task, status } : task) }
+        : item) })
+    },
+    startTimer: (clientId, title, rate, teamTimer = {}) => update({
+      runningTimer: { startedAt: new Date().toISOString(), pausedMs: 0, pausedAt: null, clientId, title, rate, ...teamTimer },
+    }),
     pauseTimer: () => {
       if (!state.runningTimer || state.runningTimer.pausedAt) return
       update({ runningTimer: { ...state.runningTimer, pausedAt: new Date().toISOString() } })
@@ -143,6 +358,7 @@ export function AppProvider({ children, user }) {
         runningTimer: null,
         timeEntries: [{
           id: id(), clientId: state.runningTimer.clientId, title: state.runningTimer.title, rate: state.runningTimer.rate,
+          teamId: state.runningTimer.teamId, teamTaskId: state.runningTimer.teamTaskId, teamMemberId: state.runningTimer.teamMemberId,
           start: state.runningTimer.startedAt, end: new Date(stopAt).toISOString(),
           pausedMs: Number(state.runningTimer.pausedMs) || 0, durationMs: elapsed, invoiced: false,
         }, ...state.timeEntries],
@@ -152,7 +368,13 @@ export function AppProvider({ children, user }) {
     markTimeInvoiced: (entryIds, invoiceId) => update({ timeEntries: state.timeEntries.map((entry) => entryIds.includes(entry.id) ? { ...entry, invoiced: true, invoiceId } : entry) }),
   }
 
-  const value = useMemo(() => ({ ...state, ...actions, timerMs }), [state, timerMs])
+  const value = useMemo(() => ({
+    ...state,
+    profile: { ...state.profile, plan: fopContext.userPlan },
+    ...actions,
+    timerMs,
+    isAccountantView: fopContext.isAccountantView,
+  }), [state, timerMs, fopContext.userPlan, fopContext.isAccountantView])
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>
 }
 

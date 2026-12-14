@@ -4,6 +4,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-route
 import { AppProvider, useApp } from './context/AppContext'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import { CurrencyProvider } from './context/CurrencyContext'
+import { FopProvider, useFop } from './context/FopContext'
 import { ToastProvider } from './components/UI'
 import Layout from './components/Layout'
 import Landing from './pages/Landing'
@@ -20,13 +21,17 @@ import Income from './pages/Income'
 import Taxes from './pages/Taxes'
 import Reports from './pages/Reports'
 import Settings from './pages/Settings'
+import Teams from './pages/Teams'
 import './styles.css'
 import './auth.css'
 import './mobile.css'
+import './teams.css'
+import './finance.css'
 
 function AppDataBoundary({ children }) {
   const { user } = useAuth()
-  return <AppProvider key={user?.uid || 'guest'} user={user}><AppThemeSync />{children}</AppProvider>
+  const { activeFopId } = useFop()
+  return <AppProvider key={`${user?.uid || 'guest'}:${activeFopId}`} user={user} fopId={activeFopId}><AppThemeSync />{children}</AppProvider>
 }
 
 function AppThemeSync() {
@@ -47,6 +52,7 @@ function AppThemeSync() {
 function ProtectedApp() {
   const { user, loading } = useAuth()
   const { profile } = useApp()
+  const { isAccountantView } = useFop()
   const location = useLocation()
   if (loading) return <AuthLoading />
   if (!user) {
@@ -54,6 +60,11 @@ function ProtectedApp() {
     return <Navigate to={`/login?next=${encodeURIComponent(next)}`} replace />
   }
   if (!profile.onboarded) return <Navigate to="/onboarding" replace />
+  const accountantAllowed = location.pathname === '/app'
+    || location.pathname === '/app/invoices'
+    || (/^\/app\/invoices\/[^/]+$/.test(location.pathname) && location.pathname !== '/app/invoices/new')
+    || ['/app/income', '/app/taxes', '/app/reports'].some((path) => location.pathname.startsWith(path))
+  if (isAccountantView && !accountantAllowed) return <Navigate to="/app" replace />
   return <Layout />
 }
 
@@ -96,11 +107,12 @@ function AppRoutes() {
       <Route path="taxes" element={<Taxes />} />
       <Route path="reports" element={<Reports />} />
       <Route path="settings" element={<Settings />} />
+      <Route path="team" element={<Teams />} />
     </Route>
     <Route path="*" element={<Navigate to="/" replace />} />
   </Routes>
 }
 
 ReactDOM.createRoot(document.getElementById('root')).render(
-  <React.StrictMode><AuthProvider><BrowserRouter><ToastProvider><AppDataBoundary><CurrencyProvider><AppRoutes /></CurrencyProvider></AppDataBoundary></ToastProvider></BrowserRouter></AuthProvider></React.StrictMode>,
+  <React.StrictMode><AuthProvider><BrowserRouter><ToastProvider><FopProvider><AppDataBoundary><CurrencyProvider><AppRoutes /></CurrencyProvider></AppDataBoundary></FopProvider></ToastProvider></BrowserRouter></AuthProvider></React.StrictMode>,
 )

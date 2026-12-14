@@ -4,9 +4,10 @@ import { ArrowDownToLine, ArrowUpRight, CalendarDays, Clock3, FileSpreadsheet, F
 import { useApp } from '../context/AppContext'
 import { useCurrency } from '../context/CurrencyContext'
 import { useToast } from '../components/UI'
-import { formatNumber } from '../lib/format'
+import { formatMoney, formatNumber } from '../lib/format'
 import { calcMonth, calcQuarter, getTaxConfigForGroup } from '../lib/taxes'
 import { taxConfig } from '../config/taxConfig'
+import { reconcileIncome, sumExpensesForPeriod } from '../lib/finance'
 import '../reports.css'
 
 const clientColors = ['#6366f1', '#10b981', '#f59e0b', '#38bdf8', '#a78bfa', '#f472b6']
@@ -66,7 +67,8 @@ function ReportTooltip({ active, payload }) {
     <strong>{item.month}</strong>
     <span><i className="tooltip-indigo" />Дохід <b>{formatDisplayMoney(item.income, 'UAH')}</b></span>
     <span><i className="tooltip-amber" />Податки <b>{formatDisplayMoney(item.taxes, 'UAH')}</b></span>
-    <span><i className="tooltip-green" />Чистий дохід <b>{formatDisplayMoney(item.net, 'UAH')}</b></span>
+    <span><i className="tooltip-green" />Реальний прибуток <b>{formatDisplayMoney(item.net, 'UAH')}</b></span>
+    <span><i className="tooltip-amber" />Робочі витрати <b>{formatDisplayMoney(item.expenses, 'UAH')}</b></span>
     {item.previous > 0 && <span><i className="legend-slate" />Попередній рік <b>{formatDisplayMoney(item.previous, 'UAH')}</b></span>}
     {item.currencies && <small>{item.currencies}</small>}
   </div>
@@ -95,7 +97,8 @@ export default function Reports() {
     taxConfig.year,
     ...app.incomes.map((income) => dateFor(income.date)?.getFullYear()).filter(Boolean),
     ...app.timeEntries.map((entry) => dateFor(entry.start)?.getFullYear()).filter(Boolean),
-  ])].sort((a, b) => b - a), [app.incomes, app.timeEntries])
+    ...(app.expenses || []).map((expense) => dateFor(expense.date)?.getFullYear()).filter(Boolean),
+  ])].sort((a, b) => b - a), [app.incomes, app.timeEntries, app.expenses])
   const [year, setYear] = useState(taxConfig.year)
   const [period, setPeriod] = useState('year')
   const [quarter, setQuarter] = useState(Math.floor(new Date().getMonth() / 3) + 1)
@@ -104,6 +107,14 @@ export default function Reports() {
 
   const incomes = useMemo(() => app.incomes.filter((income) => matchesPeriod(income.date, year, period, quarter, month)), [app.incomes, year, period, quarter, month])
   const incomeUAH = incomes.reduce((sum, income) => sum + (Number(income.amountUAH) || 0), 0)
+  const expensesUAH = sumExpensesForPeriod(
+    app.expenses || [],
+    year,
+    period,
+    quarter,
+    month,
+    (amount, currency) => convertCurrency(amount, currency, 'UAH'),
+  )
   const comparisonIncomeUAH = app.incomes
     .filter((income) => matchesPeriod(income.date, year - 1, period, quarter, month))
     .reduce((sum, income) => sum + (Number(income.amountUAH) || 0), 0)
@@ -125,6 +136,15 @@ export default function Reports() {
     : period === 'month'
       ? calcMonth(incomeUAH, taxSettings).total
       : [1, 2, 3, 4].reduce((sum, item) => sum + calcQuarter(periodIncomeForQuarter(item), taxSettings).total, 0)
+  const realNetProfit = incomeUAH - estimatedTaxes - expensesUAH
+  const formatUahWithEquivalent = (value) => <>{formatMoney(value, 'UAH')}{displayCurrency !== 'UAH' && <small className="income-fx-equivalent">≈ {formatDisplayMoney(value, 'UAH')}</small>}</>
+  const fxLosses = incomes.reduce((totals, income) => {
+    const result = reconcileIncome(income)
+    totals.commissions += result.commissionUAH
+    totals.exchangeDifference += result.exchangeDifferenceUAH
+    totals.exchangeLoss += Math.max(0, -result.exchangeDifferenceUAH)
+    return totals
+  }, { commissions: 0, exchangeDifference: 0, exchangeLoss: 0 })
 
   const payments = app.payments.filter((payment) => paymentMatchesPeriod(payment, year, period, quarter, month))
   const paidTaxes = payments.reduce((sum, payment) => sum + (Number(payment.amount) || 0), 0)
@@ -205,17 +225,26 @@ export default function Reports() {
       })
       const income = monthIncomes.reduce((sum, item) => sum + (Number(item.amountUAH) || 0), 0)
       const taxes = calcMonth(income, taxSettings).total
+      const monthExpenses = sumExpensesForPeriod(
+        app.expenses || [],
+        year,
+        'month',
+        1,
+        monthIndex + 1,
+        (amount, currency) => convertCurrency(amount, currency, 'UAH'),
+      )
       return {
         month: new Intl.DateTimeFormat('uk-UA', { month: 'short' }).format(new Date(year, monthIndex, 1)).replace('.', ''),
         income,
         taxes,
-        net: income - taxes,
+        expenses: monthExpenses,
+        net: income - taxes - monthExpenses,
         average,
         previous: previousIncomes.reduce((sum, item) => sum + (Number(item.amountUAH) || 0), 0),
         currencies: monthIncomes.length ? formatDisplayTotals(monthIncomes, (item) => Number(item.amount) || 0) : '',
       }
     })
-  }, [app.incomes, year, period, quarter, month, incomeUAH, taxSettings, formatDisplayTotals])
+  }, [app.incomes, app.expenses, year, period, quarter, month, incomeUAH, taxSettings, formatDisplayTotals, convertCurrency])
 
   const exportIncomeCsv = () => {
     const rows = [['Дата', 'Клієнт', 'Опис', 'Сума', 'Валюта', 'Курс НБУ', 'Сума у гривнях']]
@@ -241,7 +270,7 @@ export default function Reports() {
 
   const sendEmail = () => {
     const subject = `Фінансовий звіт onlyFOP · ${selectedPeriodLabel}`
-    const body = `Дохід: ${formatDisplayMoney(incomeUAH, 'UAH')}\nЧистий дохід: ${formatDisplayMoney(incomeUAH - estimatedTaxes, 'UAH')}\nСплачено податків: ${formatDisplayMoney(paidTaxes, 'UAH')}`
+    const body = `Дохід: ${formatDisplayMoney(incomeUAH, 'UAH')}\nРеальний чистий прибуток: ${formatDisplayMoney(realNetProfit, 'UAH')}\nРобочі витрати: ${formatDisplayMoney(expensesUAH, 'UAH')}\nСплачено податків: ${formatDisplayMoney(paidTaxes, 'UAH')}`
     window.location.href = `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
     notify('Відкриваємо поштовий клієнт')
   }
@@ -270,7 +299,7 @@ export default function Reports() {
 
     <section className="reports-kpi-grid" aria-label="Підсумки за період">
       <MetricCard icon={Wallet} label={`Усього зароблено · ${year}`} value={incomeDisplay} detail={`${formatDisplayTotals(incomes, (income) => Number(income.amount) || 0) || 'Немає надходжень'}`} tone="green" trend={incomeChange === null ? null : { label: `${incomeChange >= 0 ? '+' : ''}${formatNumber(incomeChange, 1)}% до минулого періоду`, positive: incomeChange >= 0 }} />
-      <MetricCard icon={ArrowUpRight} label="Чистий дохід після податків" value={formatDisplayMoney(incomeUAH - estimatedTaxes, 'UAH')} detail={`Ефективна ставка: ${formatNumber(effectiveTaxRate, 1)}%`} tone="indigo" />
+      <MetricCard icon={ArrowUpRight} label="Реальний чистий прибуток" value={formatDisplayMoney(realNetProfit, 'UAH')} detail={`Податки: ${formatDisplayMoney(estimatedTaxes, 'UAH')} · Витрати: ${formatDisplayMoney(expensesUAH, 'UAH')}`} tone="indigo" />
       <MetricCard icon={ReceiptText} label="Сплачено податків" value={formatDisplayMoney(paidTaxes, 'UAH')} detail={taxTypeLabel} tone="amber" />
       <MetricCard icon={Clock3} label="Середня ставка за годину" value={formatDisplayMoney(totalHours ? incomeUAH / totalHours : 0, 'UAH')} detail={`Відпрацьовано: ${formatNumber(totalHours, 1)} год`} tone="blue" />
     </section>
@@ -280,7 +309,7 @@ export default function Reports() {
         <div className="reports-panel-heading">
           <div><h2>Динаміка доходів та податків по місяцях</h2><p>Суми у {displayCurrency} · {selectedPeriodLabel}</p></div>
           <div className="reports-tabs" role="tablist" aria-label="Вигляд графіка">
-            {[['income', 'Доходи по місяцях'], ['taxes', 'Податки vs Чистий'], ['compare', `Порівняння з ${year - 1}`]].map(([key, label]) => <button key={key} role="tab" aria-selected={chartView === key} className={chartView === key ? 'active' : ''} onClick={() => setChartView(key)}>{label}</button>)}
+            {[['income', 'Доходи по місяцях'], ['taxes', 'Податки vs Прибуток'], ['compare', `Порівняння з ${year - 1}`]].map(([key, label]) => <button key={key} role="tab" aria-selected={chartView === key} className={chartView === key ? 'active' : ''} onClick={() => setChartView(key)}>{label}</button>)}
           </div>
         </div>
         <div className="reports-chart-wrap">
@@ -301,7 +330,7 @@ export default function Reports() {
                   <YAxis axisLine={false} tickLine={false} tick={{ fill: '#8b9ab0', fontSize: 10 }} tickFormatter={(value) => `${formatNumber(convertCurrency(value, 'UAH') / 1000)}k`} />
                   <Tooltip content={<ReportTooltip />} cursor={{ fill: '#ffffff08' }} />
                   <Bar dataKey="taxes" name="Податки" fill="#f59e0b" radius={[5, 5, 0, 0]} maxBarSize={32} />
-                  <Bar dataKey="net" name="Чистий дохід" fill="#10b981" radius={[5, 5, 0, 0]} maxBarSize={32} />
+                  <Bar dataKey="net" name="Реальний прибуток" fill="#10b981" radius={[5, 5, 0, 0]} maxBarSize={32} />
                 </BarChart>
                 : <BarChart data={monthData} margin={{ top: 16, right: 12, bottom: 2, left: 4 }}>
                   <CartesianGrid stroke="#29364a" vertical={false} />
@@ -314,7 +343,7 @@ export default function Reports() {
           </ResponsiveContainer>
         </div>
         <div className="reports-chart-legend">
-          <span><i className="legend-indigo" />Дохід</span><span><i className="legend-green" />Чистий дохід</span><span><i className="legend-amber" />Податки / середнє</span>
+          <span><i className="legend-indigo" />Дохід</span><span><i className="legend-green" />Реальний прибуток</span><span><i className="legend-amber" />Податки / середнє</span>
         </div>
       </article>
 
@@ -337,6 +366,12 @@ export default function Reports() {
             <div className="reports-efficiency-row"><span>Найприбутковіший день</span><b className="capitalize">{bestDayLabel}{bestWeekday.income ? ` · ${formatDisplayMoney(bestDayRate, 'UAH')}/год` : ''}</b></div>
             <div className="reports-efficiency-row"><span>Середній термін оплати</span><b>{averagePaymentDays ? `${formatNumber(averagePaymentDays, 1)} дня` : '—'}</b></div>
           </div>
+        </article>
+        <article className="reports-panel reports-fx-loss-panel">
+          <div className="reports-panel-heading"><div><h2>Втрати на комісіях та курсах</h2><p>{selectedPeriodLabel}</p></div></div>
+          <div className="reports-fx-loss-line"><span>Комісії банку та платіжних систем</span><b>{formatUahWithEquivalent(fxLosses.commissions)}</b></div>
+          <div className="reports-fx-loss-line"><span>Курсова різниця</span><b className={fxLosses.exchangeDifference < 0 ? 'negative' : 'positive'}>{fxLosses.exchangeDifference > 0 ? '+' : ''}{formatUahWithEquivalent(fxLosses.exchangeDifference)}</b></div>
+          <div className="reports-fx-loss-total"><span>Втрати разом</span><strong>{formatUahWithEquivalent(fxLosses.commissions + fxLosses.exchangeLoss)}</strong></div>
         </article>
       </div>
     </section>

@@ -1,12 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { Building2, Camera, Check, Copy, Moon, Monitor, Sun, UserRound } from 'lucide-react'
+import { Building2, Camera, Check, Copy, LockKeyhole, Moon, Monitor, Sun, UserRound } from 'lucide-react'
 import { useApp } from '../context/AppContext'
 import { getAuthErrorMessage, useAuth } from '../context/AuthContext'
 import { useCurrency } from '../context/CurrencyContext'
+import { useFop } from '../context/FopContext'
 import { Modal, useToast } from '../components/UI'
 import { getTaxConfigForGroup } from '../lib/taxes'
 import { PasswordStrength } from '../components/auth/AuthComponents'
+import PricingPlans from '../components/PricingPlans'
+import AccountantAccess from '../components/AccountantAccess'
+import { planName } from '../config/plans'
 import '../settings.css'
 
 const tabs = [
@@ -14,6 +18,7 @@ const tabs = [
   { id: 'banks', label: 'Банки та API' },
   { id: 'notifications', label: 'Сповіщення' },
   { id: 'billing', label: 'Тариф та оплата' },
+  { id: 'accountant', label: 'Доступ бухгалтера' },
   { id: 'security', label: 'Безпека' },
 ]
 const validTabs = new Set(tabs.map((tab) => tab.id))
@@ -183,6 +188,7 @@ export default function Settings() {
   const { user, signOut } = useAuth()
   const notify = useToast()
   const { displayCurrency, setDisplayCurrency } = useCurrency()
+  const { userPlan } = useFop()
   const navigate = useNavigate()
   const location = useLocation()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -310,6 +316,13 @@ export default function Settings() {
     notify('Зміни збережено')
   }
 
+  const setDemoPlan = (event) => {
+    const plan = event.target.value
+    app.updateProfile({ plan })
+    setDraft((current) => ({ ...current, plan }))
+    notify(`Демо-тариф змінено на ${planName(plan)}`)
+  }
+
   const confirmLeave = () => {
     const action = pendingAction
     setUnsavedOpen(false)
@@ -325,7 +338,7 @@ export default function Settings() {
 
   return <SettingsLayout>
     <nav className="settings-tabs" aria-label="Розділи налаштувань">
-      {tabs.map((tab) => <button key={tab.id} type="button" className={activeTab === tab.id ? 'active' : ''} aria-current={activeTab === tab.id ? 'page' : undefined} onClick={() => changeTab(tab.id)}>{tab.label}</button>)}
+      {tabs.map((tab) => <button key={tab.id} type="button" className={activeTab === tab.id ? 'active' : ''} aria-current={activeTab === tab.id ? 'page' : undefined} onClick={() => changeTab(tab.id)}>{tab.id === 'accountant' && userPlan !== 'business' && <><LockKeyhole size={13} /><span className="fop-business-badge">Business</span></>}{tab.label}</button>)}
     </nav>
 
     <form className="settings-form" onSubmit={save} noValidate>
@@ -401,7 +414,17 @@ export default function Settings() {
         </section>
       </>}
 
-      {activeTab !== 'profile' && <section className="panel settings-card settings-coming-soon"><div className="settings-section-icon"><Building2 size={18} /></div><h3>{tabs.find((tab) => tab.id === activeTab)?.label}</h3><p>Цей розділ буде доступний у наступному етапі налаштувань.</p></section>}
+      {activeTab === 'billing' && <section className="panel settings-card settings-billing-card">
+        <div className="settings-card-heading"><div className="settings-section-icon"><Building2 size={17} /></div><div><h3>Тариф та оплата</h3><p>Поточний тариф: <span className={`plan-badge plan-${planName(draft.plan).toLowerCase()}`}>{planName(draft.plan)}</span></p></div></div>
+        <div className="settings-demo-plan">
+          <label htmlFor="settings-demo-plan">План для тестування</label>
+          <select id="settings-demo-plan" value={draft.plan || 'free'} onChange={setDemoPlan}><option value="free">Free</option><option value="pro">Pro</option><option value="business">Business</option></select>
+          <small>Демо-перемикач тарифу для перевірки доступу до функцій. Не змінює платіжні дані.</small>
+        </div>
+        <PricingPlans />
+      </section>}
+      {activeTab === 'accountant' && <AccountantAccess />}
+      {activeTab !== 'profile' && activeTab !== 'billing' && activeTab !== 'accountant' && <section className="panel settings-card settings-coming-soon"><div className="settings-section-icon"><Building2 size={18} /></div><h3>{tabs.find((tab) => tab.id === activeTab)?.label}</h3><p>Цей розділ буде доступний у наступному етапі налаштувань.</p></section>}
     </form>
 
     <footer className="settings-savebar">

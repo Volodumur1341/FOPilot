@@ -26,13 +26,13 @@ export function EmptyState({ title, description, action }) {
   return <div className="empty-state"><div className="empty-icon">✦</div><h3>{title}</h3><p>{description}</p>{action}</div>
 }
 
-export function Modal({ title, onClose, children, wide = false }) {
+export function Modal({ title, onClose, children, wide = false, className = '', backdropClassName = '' }) {
   useEffect(() => {
     const closeOnEscape = (event) => event.key === 'Escape' && onClose()
     window.addEventListener('keydown', closeOnEscape)
     return () => window.removeEventListener('keydown', closeOnEscape)
   }, [onClose])
-  return <div className="modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && onClose()}><section className={`modal ${wide ? 'modal-wide' : ''}`} role="dialog" aria-modal="true" aria-label={title}><header className="modal-header"><h2>{title}</h2><button className="icon-btn" onClick={onClose} aria-label="Закрити"><X size={19} /></button></header>{children}</section></div>
+  return <div className={`modal-backdrop ${backdropClassName}`} onMouseDown={(event) => event.target === event.currentTarget && onClose()}><section className={`modal ${wide ? 'modal-wide' : ''} ${className}`} role="dialog" aria-modal="true" aria-label={title}><header className="modal-header"><h2>{title}</h2><button className="icon-btn" onClick={onClose} aria-label="Закрити"><X size={19} /></button></header>{children}</section></div>
 }
 
 export function Skeleton({ className = '' }) {

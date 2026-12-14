@@ -10,6 +10,12 @@ import { getRateWithStatus } from '../lib/nbu'
 import { useNbuRate } from '../hooks/useNbuRate'
 
 const blankItem = () => ({ desc: '', qty: 1, unit: 'год', rate: 0 })
+const weekdays = ['Неділя', 'Понеділок', 'Вівторок', 'Середа', 'Четвер', 'П’ятниця', 'Субота']
+const recurrenceFrequencies = [
+  { value: 'weekly', label: 'Щотижня' },
+  { value: 'monthly', label: 'Щомісяця' },
+  { value: 'quarterly', label: 'Щокварталу' },
+]
 const translations = {
   UA: { invoice: 'РАХУНОК-ФАКТУРА', billTo: 'РАХУНОК ДЛЯ', number: 'Номер', issue: 'Дата виставлення', due: 'Сплатити до', description: 'Опис послуги', quantity: 'Кількість', rate: 'Ціна', amount: 'Сума', subtotal: 'Проміжний підсумок', discount: 'Знижка', tax: 'Податок', total: 'До сплати', bank: 'Банківські реквізити', thanks: 'Дякуємо за співпрацю!' },
   EN: { invoice: 'INVOICE', billTo: 'BILL TO', number: 'Invoice number', issue: 'Issue date', due: 'Due date', description: 'Description', quantity: 'Quantity', rate: 'Rate', amount: 'Amount', subtotal: 'Subtotal', discount: 'Discount', tax: 'Tax', total: 'Total due', bank: 'Bank details', thanks: 'Thank you for your business!' },
@@ -45,6 +51,7 @@ export default function InvoiceEditor() {
   const existing = app.invoices.find((invoice) => invoice.id === id)
   const params = new URLSearchParams(location.search)
   const requestedClientId = params.get('clientId') || ''
+  const requestedTeamId = params.get('teamId') || ''
   const periodParam = params.get('period')
   const currentMonth = toDateInput().slice(0, 7)
   const autoNbuRate = app.profile.settings?.autoNbuRate !== false
@@ -57,8 +64,17 @@ export default function InvoiceEditor() {
   const [timeMonth, setTimeMonth] = useState(periodParam || currentMonth)
   const [overLimitOpen, setOverLimitOpen] = useState(false)
   const [mobilePane, setMobilePane] = useState('edit')
+  const [recurringEnabled, setRecurringEnabled] = useState(false)
+  const [recurringForm, setRecurringForm] = useState({
+    frequency: 'monthly',
+    dayOfMonth: '1',
+    dayOfWeek: '1',
+    endDate: '',
+    indefinite: true,
+    autoSendEmail: false,
+  })
   const draftCountThisMonth = app.invoices.filter((item) => item.issueDate?.slice(0, 7) === currentMonth).length
-  const isLimitReached = !id && app.profile.plan !== 'pro' && draftCountThisMonth >= 3
+  const isLimitReached = !id && !['pro', 'business'].includes(app.profile.plan) && draftCountThisMonth >= 3
   useEffect(() => {
     if (existing) setInvoice({ taxRate: 0, bankAccountType: 'IBAN', ...existing, items: existing.items.map((item) => ({ ...item })) })
   }, [id])
@@ -85,7 +101,8 @@ export default function InvoiceEditor() {
     const date = new Date(entry.start)
     const entryMonth = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
     return entry.clientId === invoice.clientId && !entry.invoiced && entryMonth === timeMonth
-  }), [app.timeEntries, invoice.clientId, timeMonth])
+      && (!requestedTeamId || entry.teamId === requestedTeamId)
+  }), [app.timeEntries, invoice.clientId, requestedTeamId, timeMonth])
   const addTrackedTime = () => {
     if (!monthEntries.length) return notify('За цей місяць немає неінвойсованих записів для клієнта', 'error')
     const durations = monthEntries.map((entry) => Number.isFinite(Number(entry.durationMs)) && entry.durationMs !== undefined
@@ -137,6 +154,20 @@ export default function InvoiceEditor() {
     }
     if (status === 'paid') toSave.paidAt = toSave.paidAt || toDateInput()
     else toSave.paidAt = ''
+    if (!existing && recurringEnabled) {
+      try {
+        app.createRecurringInvoice({
+          invoice: toSave,
+          frequency: recurringForm.frequency,
+          dayOfMonth: Number(recurringForm.dayOfMonth),
+          dayOfWeek: Number(recurringForm.dayOfWeek),
+          endDate: recurringForm.indefinite ? '' : recurringForm.endDate,
+          autoSendEmail: recurringForm.autoSendEmail,
+        })
+      } catch (error) {
+        return notify(error.message, 'error')
+      }
+    }
     app.saveInvoice(toSave, nbuRate)
     const timeEntryIds = [...new Set(toSave.items.flatMap((item) => item.timeEntryIds || []))]
     if (timeEntryIds.length) app.markTimeInvoiced(timeEntryIds, toSave.id)
@@ -151,12 +182,27 @@ export default function InvoiceEditor() {
   }
   if (id && !existing) return <div className="panel not-found"><h2>Інвойс не знайдено</h2><Link className="text-link" to="/app/invoices">Повернутися до інвойсів</Link></div>
   if (isLimitReached) return <Modal title="Безкоштовний тариф" onClose={() => { setOverLimitOpen(false); navigate('/app/invoices') }}><div className="modal-form"><p>У тарифі Free можна створити не більше 3 інвойсів на місяць. Перейдіть на Pro, щоб працювати без обмежень.</p><div className="onboarding-actions"><button className="button button-secondary" onClick={() => navigate('/app/invoices')}>Повернутися</button><Link className="button button-primary" to="/pricing">Дізнатись про Pro</Link></div></div></Modal>
-  if (existing?.status === 'paid') return <div className="invoice-editor-page"><div className="editor-actions"><Link className="button button-quiet" to="/app/invoices"><ArrowLeft size={16} /> До інвойсів</Link><button className="button button-secondary" onClick={() => window.print()}><Download size={15} /> Завантажити PDF</button></div><div className="paid-invoice-view"><InvoicePreview invoice={invoice} profile={app.profile} client={selectedClient} nbuRate={previewRate} rateSource={autoNbuRate ? 'НБУ' : 'вручну'} /></div></div>
+  if (app.isAccountantView || existing?.status === 'paid') return <div className="invoice-editor-page"><div className="editor-actions"><Link className="button button-quiet" to="/app/invoices"><ArrowLeft size={16} /> До інвойсів</Link><button className="button button-secondary" onClick={() => window.print()}><Download size={15} /> Завантажити PDF</button></div><div className="paid-invoice-view"><InvoicePreview invoice={invoice} profile={app.profile} client={selectedClient} nbuRate={previewRate} rateSource={autoNbuRate ? 'НБУ' : 'вручну'} /></div></div>
 
   return <div className={`invoice-editor-page mobile-pane-${mobilePane}`}><div className="editor-actions"><Link className="button button-quiet" to="/app/invoices"><ArrowLeft size={16} /> До інвойсів</Link><button className="button button-secondary" type="button" onClick={() => window.print()}><Download size={15} /> Завантажити PDF</button></div><div className="mobile-editor-tabs" role="tablist" aria-label="Режим редактора інвойсу"><button type="button" role="tab" aria-selected={mobilePane === 'edit'} className={mobilePane === 'edit' ? 'active' : ''} onClick={() => setMobilePane('edit')}>Редагування</button><button type="button" role="tab" aria-selected={mobilePane === 'preview'} className={mobilePane === 'preview' ? 'active' : ''} onClick={() => setMobilePane('preview')}>Перегляд PDF</button></div><div className="editor-grid"><form className="panel editor-main" onSubmit={(event) => save(event, existing?.status || 'draft')}><div className="panel-heading"><div><h3>{existing ? 'Редагування інвойсу' : 'Новий інвойс'}</h3><p>Заповніть деталі та перегляньте готовий документ</p></div>{existing && <Badge tone={invoice.status === 'paid' ? 'green' : invoice.status === 'sent' ? 'amber' : 'neutral'}>{({ draft: 'Чернетка', sent: 'Надіслано', paid: 'Оплачено' })[invoice.status]}</Badge>}</div><div className="form-grid"><label>Номер інвойсу<input required value={invoice.number} onChange={(e) => set('number', e.target.value)} /></label><label>Клієнт<select required value={invoice.clientId} onChange={(e) => { const client = app.clients.find((item) => item.id === e.target.value); setInvoice((current) => ({ ...current, clientId: e.target.value, currency: client?.currency || current.currency, items: current.items.map((item) => ({ ...item, rate: client?.rate || item.rate })) })) }}><option value="">Оберіть клієнта</option>{app.clients.filter((client) => client.status === 'active').map((client) => <option value={client.id} key={client.id}>{client.name}</option>)}</select></label><label>Дата виставлення<input type="date" required value={invoice.issueDate} onChange={(e) => set('issueDate', e.target.value)} /></label><label>Сплатити до<input type="date" required value={invoice.dueDate} onChange={(e) => set('dueDate', e.target.value)} /></label><label>Валюта<select value={invoice.currency} onChange={(e) => set('currency', e.target.value)}>{['USD', 'EUR', 'GBP', 'UAH'].map((currency) => <option key={currency}>{currency}</option>)}</select></label><label>Мова інвойсу<select value={invoice.lang} onChange={(e) => set('lang', e.target.value)}><option value="UA">Українська</option><option value="EN">English</option></select></label><label>Податок, %<input type="number" min="0" max="100" step="0.01" value={invoice.taxRate || 0} onChange={(e) => set('taxRate', Number(e.target.value))} /></label><label>Знижка<input type="number" min="0" step="0.01" value={invoice.discount || 0} onChange={(e) => set('discount', Number(e.target.value))} /></label></div>
       <div className="line-items-heading"><div><h3>Позиції</h3><p>Послуги та виконані роботи</p></div><button className="button button-secondary button-small" type="button" onClick={() => set('items', [...invoice.items, blankItem()])}><Plus size={15} /> Додати позицію</button></div>
       <div className="line-items">{invoice.items.map((item, index) => <div className="line-item" key={index}><label>Опис<input required value={item.desc} onChange={(e) => setItem(index, 'desc', e.target.value)} placeholder="Опис послуги" /></label><label>К-сть<input type="number" min="0.01" step="0.01" value={item.qty} onChange={(e) => setItem(index, 'qty', Number(e.target.value))} /></label><label>Од.<input value={item.unit} onChange={(e) => setItem(index, 'unit', e.target.value)} /></label><label>Ціна<input type="number" min="0" step="0.01" value={item.rate} onChange={(e) => setItem(index, 'rate', Number(e.target.value))} /></label><button className="icon-btn delete-line" type="button" aria-label="Видалити позицію" disabled={invoice.items.length === 1} onClick={() => set('items', invoice.items.filter((_, i) => i !== index))}><Trash2 size={16} /></button></div>)}</div>
       <div className="tracked-time-tools"><label>Місяць обліку часу<input type="month" value={timeMonth} onChange={(e) => setTimeMonth(e.target.value)} /></label><button type="button" className="button button-secondary" disabled={!invoice.clientId || !monthEntries.length} onClick={addTrackedTime}><Clock3 size={15} /> Підтягнути з обліку часу ({monthEntries.length})</button></div>
+      {!existing && <section className="recurring-invoice-form">
+        <label className="recurring-toggle"><input type="checkbox" checked={recurringEnabled} onChange={(event) => setRecurringEnabled(event.target.checked)} /><span>Зробити регулярним</span></label>
+        {recurringEnabled && <>
+          <div className="form-grid">
+            <label>Періодичність<select value={recurringForm.frequency} onChange={(event) => setRecurringForm({ ...recurringForm, frequency: event.target.value })}>{recurrenceFrequencies.map((frequency) => <option key={frequency.value} value={frequency.value}>{frequency.label}</option>)}</select></label>
+            {recurringForm.frequency === 'weekly'
+              ? <label>День виставлення<select value={recurringForm.dayOfWeek} onChange={(event) => setRecurringForm({ ...recurringForm, dayOfWeek: event.target.value })}>{weekdays.map((day, index) => <option key={day} value={index}>{day}</option>)}</select></label>
+              : <label>День виставлення<input type="number" min="1" max="28" value={recurringForm.dayOfMonth} onChange={(event) => setRecurringForm({ ...recurringForm, dayOfMonth: event.target.value })} /></label>}
+          </div>
+          <label className="recurring-toggle"><input type="checkbox" checked={recurringForm.indefinite} onChange={(event) => setRecurringForm({ ...recurringForm, indefinite: event.target.checked })} /><span>Безстроково</span></label>
+          {!recurringForm.indefinite && <label>Дата завершення<input required type="date" min={toDateInput()} value={recurringForm.endDate} onChange={(event) => setRecurringForm({ ...recurringForm, endDate: event.target.value })} /></label>}
+          <label className="recurring-toggle"><input type="checkbox" checked={recurringForm.autoSendEmail} onChange={(event) => setRecurringForm({ ...recurringForm, autoSendEmail: event.target.checked })} /><span>Автоматично надсилати на email клієнту</span></label>
+          {recurringForm.autoSendEmail && <small className="recurring-form-note">У локальному прототипі надсилання email не виконується автоматично — створений інвойс потрібно перевірити й надіслати вручну.</small>}
+        </>}
+      </section>}
       {!autoNbuRate && invoice.currency !== 'UAH' && <label className="manual-nbu-rate">Ручний курс до гривні<input type="number" min="0.0001" step="0.0001" value={invoice.manualNbuRate || ''} onChange={(event) => set('manualNbuRate', event.target.value)} placeholder="Наприклад, 41.5000" /><small>Курс буде використано для попереднього перегляду та обліку доходу.</small></label>}
       <div className="form-grid bank-fields"><label>Рахунок для оплати<select value={invoice.bankAccountType || 'IBAN'} onChange={(e) => { const type = e.target.value; setInvoice((current) => ({ ...current, bankAccountType: type, bankAccount: type === 'IBAN' ? app.profile.iban || '' : app.profile.swift || '' })) }}><option value="IBAN">IBAN</option><option value="SWIFT">SWIFT</option></select></label><label>{invoice.bankAccountType || 'IBAN'} реквізити<input value={invoice.bankAccount || ''} onChange={(e) => set('bankAccount', e.target.value)} placeholder={invoice.bankAccountType === 'SWIFT' ? 'SWIFT / BIC' : 'UA00 0000 0000 0000 0000 0000 0000'} /></label></div>
       {invoice.status !== 'paid' && <div className="invoice-save-actions"><button type="submit" className="button button-secondary"><Check size={15} />{existing?.status === 'sent' ? 'Зберегти зміни' : 'Зберегти як чернетку'}</button><button type="button" className="button button-primary" onClick={(event) => save(event, 'sent')}><Mail size={15} /> Надіслати клієнту</button></div>}

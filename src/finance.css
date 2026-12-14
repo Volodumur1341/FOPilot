@@ -1,0 +1,159 @@
+.tabular-nums { font-variant-numeric: tabular-nums; }
+.positive { color: #34d399 !important; }
+.negative { color: #fb7185 !important; }
+
+.dashboard-page > .stats-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.dashboard-real-profit { border-color: #10b98142; }
+
+.tax-reserve-card {
+  display: grid;
+  gap: 14px;
+  padding: 17px;
+  margin-bottom: 17px;
+  border-color: #10b9813d;
+  background: #1e293b99;
+}
+.tax-reserve-heading { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.tax-reserve-icon { display: grid; width: 36px; height: 36px; flex: 0 0 auto; place-items: center; border-radius: 10px; color: #34d399; background: #10b9811e; }
+.tax-reserve-heading h3 { margin: 0; color: #f1f5f9; font-size: 13px; }
+.tax-reserve-heading p { margin: 4px 0 0; color: #8f9db1; font-size: 9px; }
+.tax-reserve-period { padding: 5px 8px; margin-left: auto; border: 1px solid #334155; border-radius: 999px; color: #a9b5c5; font-size: 9px; white-space: nowrap; }
+.tax-reserve-values { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.tax-reserve-values > div { display: grid; gap: 6px; padding: 11px 12px; border: 1px solid #334155; border-radius: 9px; background: #0f172a70; }
+.tax-reserve-values span, .tax-reserve-footer > span { color: #9aa8bb; font-size: 9px; }
+.tax-reserve-values b { color: #f8fafc; font-size: 18px; font-variant-numeric: tabular-nums; }
+.tax-reserve-values b small, .tax-reserve-footer b small { display: block; margin-top: 3px; color: #8f9db1; font-size: 9px; font-weight: 450; }
+.tax-reserve-progress { height: 7px; overflow: hidden; border-radius: 99px; background: #0f172a; }
+.tax-reserve-progress i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #10b981, #34d399); transition: width .2s ease; }
+.tax-reserve-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.tax-reserve-footer > span { display: grid; gap: 4px; }
+.tax-reserve-footer b { color: #f8fafc; font-size: 13px; font-variant-numeric: tabular-nums; }
+.tax-reserve-note { color: #8f9db1; font-size: 9px; }
+
+.income-tabs, .invoice-list-tabs {
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  gap: 3px;
+  padding: 4px;
+  margin: 0 0 13px;
+  overflow-x: auto;
+  border: 1px solid #29374c;
+  border-radius: 9px;
+  background: #111b2b;
+}
+.income-tabs button, .invoice-list-tabs button {
+  min-height: 32px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 6px;
+  color: #94a3b8;
+  background: transparent;
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color .15s ease, color .15s ease;
+}
+.income-tabs button:hover, .invoice-list-tabs button:hover { color: #e2e8f0; }
+.income-tabs button.active, .invoice-list-tabs button.active { color: #e0e7ff; background: #4f46e544; }
+.income-page > .income-tabs { margin-top: 2px; }
+
+.income-fx-preview { display: grid; gap: 8px; padding: 12px; border: 1px solid #334155; border-radius: 9px; background: #0f172a8a; }
+.income-fx-preview > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: #9aa8bb; font-size: 10px; }
+.income-fx-preview b { color: #e2e8f0; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.income-fx-equivalent { display: block; color: #8492a8; font-size: 9px; font-weight: 400; font-variant-numeric: tabular-nums; }
+.income-fx-preview .negative b, .income-fx-preview .positive b { color: inherit; }
+.income-commission-fields { grid-template-columns: minmax(0, 1fr) minmax(130px, .75fr); }
+.income-table-loss small { display: block; margin-top: 3px; font-size: 9px; }
+
+.recurring-invoice-form { display: grid; gap: 12px; padding: 14px; margin-top: 14px; border: 1px solid #334155; border-radius: 10px; background: #0f172a55; }
+.recurring-toggle { display: flex !important; align-items: center; gap: 9px !important; color: #d3dbe7 !important; font-size: 10px !important; }
+.recurring-toggle input, .expense-recurring-checkbox input { width: 16px !important; min-width: 16px; height: 16px; min-height: 16px !important; margin: 0; accent-color: #4f46e5; }
+.recurring-form-note, .recurring-demo-note { color: #94a3b8; font-size: 9px; line-height: 1.5; }
+.recurring-form-note { margin-top: -6px; }
+.recurring-demo-note { margin: 0; }
+.invoice-list-page { display: grid; }
+.recurring-invoice-list { display: grid; gap: 10px; }
+.recurring-invoice-card {
+  display: grid;
+  grid-template-columns: minmax(200px, 1.5fr) minmax(120px, .7fr) minmax(120px, .65fr) auto;
+  align-items: center;
+  gap: 13px;
+  padding: 14px;
+  background: #1e293b99;
+}
+.recurring-invoice-main { display: flex; min-width: 0; align-items: flex-start; gap: 10px; }
+.recurring-invoice-icon { display: grid; width: 34px; height: 34px; flex: 0 0 auto; place-items: center; border-radius: 9px; color: #a5b4fc; background: #4f46e51f; }
+.recurring-invoice-main h3 { margin: 0; color: #e2e8f0; font-size: 11px; }
+.recurring-invoice-main p { overflow: hidden; margin: 4px 0; color: #a0aec0; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+.recurring-invoice-main small { color: #7f8da2; font-size: 8px; }
+.recurring-invoice-price, .recurring-invoice-next { display: grid; gap: 5px; }
+.recurring-invoice-price span, .recurring-invoice-next span { color: #8492a8; font-size: 8px; }
+.recurring-invoice-price strong, .recurring-invoice-next b { color: #f1f5f9; font-size: 11px; font-variant-numeric: tabular-nums; }
+.recurring-invoice-actions { display: flex; grid-column: 1 / -1; justify-content: flex-end; gap: 7px; }
+.recurring-invoice-actions .button { min-height: 32px; }
+
+.expense-manager { padding: 16px; background: #1e293b99; }
+.expense-manager-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.expense-manager-heading h3 { margin: 0; color: #e7edf5; font-size: 13px; }
+.expense-manager-heading p { margin: 4px 0 0; color: #8492a8; font-size: 9px; }
+.expense-disclaimer { padding: 10px 12px; margin: 13px 0; border: 1px solid #f59e0b36; border-radius: 8px; color: #f6c56a; background: #f59e0b0c; font-size: 9px; line-height: 1.55; }
+.expense-month-total { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 0; border-top: 1px solid #334155; border-bottom: 1px solid #334155; }
+.expense-month-total span { display: flex; align-items: center; gap: 7px; color: #9aa8bb; font-size: 10px; }
+.expense-month-total span svg { color: #a5b4fc; }
+.expense-month-total b { color: #f8fafc; font-size: 13px; font-variant-numeric: tabular-nums; }
+.expense-list { display: grid; }
+.expense-row { display: grid; grid-template-columns: 31px minmax(0, 1fr) auto auto 32px; align-items: center; gap: 10px; padding: 11px 0; border-bottom: 1px solid #29374c; }
+.expense-row-icon { display: grid; width: 31px; height: 31px; place-items: center; border-radius: 8px; color: #a5b4fc; background: #4f46e51a; }
+.expense-row-main { min-width: 0; }
+.expense-row-main b, .expense-row-main small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.expense-row-main b { color: #e2e8f0; font-size: 10px; }
+.expense-row-main small { margin-top: 4px; color: #8492a8; font-size: 8px; }
+.expense-row > strong { color: #f8fafc; font-size: 10px; white-space: nowrap; }
+.expense-recurring-label { padding: 4px 6px; border-radius: 99px; color: #a5b4fc; background: #4f46e51a; font-size: 8px; white-space: nowrap; }
+.expense-recurring-checkbox { display: flex !important; align-items: center; gap: 8px !important; }
+.expense-recurring-checkbox input { flex: 0 0 auto; }
+.expense-form { max-height: min(80dvh, 700px); overflow-y: auto; }
+
+.reports-fx-loss-panel { padding-bottom: 10px; }
+.reports-fx-loss-line, .reports-fx-loss-total { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 34px; padding: 0 17px; border-top: 1px solid #29374c; color: #9aa8bb; font-size: 9px; }
+.reports-fx-loss-line b { color: #e2e8f0; font-size: 10px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.reports-fx-loss-total { margin-top: 4px; color: #e2e8f0; font-weight: 600; }
+.reports-fx-loss-total strong { color: #fb7185; font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+@media (max-width: 1180px) {
+  .dashboard-page > .stats-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 900px) {
+  .dashboard-page > .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .recurring-invoice-card { grid-template-columns: minmax(0, 1fr) minmax(115px, auto); }
+  .recurring-invoice-card > .badge { justify-self: start; }
+  .recurring-invoice-actions { grid-column: 1 / -1; justify-content: stretch; }
+  .recurring-invoice-actions .button { flex: 1; justify-content: center; }
+}
+@media (max-width: 640px) {
+  .tax-reserve-card { padding: 13px; }
+  .tax-reserve-values { gap: 7px; }
+  .tax-reserve-values > div { padding: 9px; }
+  .tax-reserve-values span { font-size: 8px; }
+  .tax-reserve-values b { font-size: 15px; }
+  .tax-reserve-footer { align-items: stretch; flex-direction: column; }
+  .tax-reserve-footer .button { width: 100%; justify-content: center; }
+  .income-tabs, .invoice-list-tabs { width: 100%; }
+  .income-tabs button, .invoice-list-tabs button { flex: 1; }
+  .recurring-invoice-card { grid-template-columns: minmax(0, 1fr) auto; gap: 10px; padding: 12px; }
+  .recurring-invoice-main { grid-column: 1 / -1; }
+  .recurring-invoice-price, .recurring-invoice-next { grid-column: auto; }
+  .recurring-invoice-actions { flex-direction: column; }
+  .recurring-invoice-actions .button { width: 100%; }
+  .expense-manager { padding: 12px; }
+  .expense-manager-heading { align-items: flex-start; flex-direction: column; }
+  .expense-manager-heading .button { width: 100%; justify-content: center; }
+  .expense-row { grid-template-columns: 29px minmax(0, 1fr) auto 32px; gap: 7px; }
+  .expense-row-icon { width: 29px; height: 29px; }
+  .expense-recurring-label { grid-column: 2; justify-self: start; }
+  .expense-row > strong { grid-column: 3; grid-row: 1 / span 2; }
+  .expense-row > .icon-btn { grid-column: 4; grid-row: 1 / span 2; }
+  .income-commission-fields { grid-template-columns: minmax(0, 1fr); }
+}
