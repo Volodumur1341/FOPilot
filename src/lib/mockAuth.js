@@ -8,6 +8,7 @@ export const demoProviderAccounts = {
   google: [
   { uid: 'demo-google-olena', email: 'olena@example.com', displayName: 'Олена Демченко', photoURL: '', provider: 'google' },
   { uid: 'demo-google-andrii', email: 'andrii@example.com', displayName: 'Андрій Коваленко', photoURL: '', provider: 'google' },
+  { uid: 'demo-google-business', email: 'business@example.com', displayName: 'Бізнес акаунт · Олена Коваленко', photoURL: '', provider: 'google', plan: 'business' },
   ],
   github: [
     { uid: 'demo-github-marta', email: 'marta@example.com', displayName: 'Марта Іваненко', photoURL: '', provider: 'github' },
@@ -85,6 +86,13 @@ export const mockAuth = {
   },
   async signInGoogle(account, remember = true) {
     if (!account?.uid) throw new Error('auth/invalid-credential')
+    if (['free', 'pro', 'business'].includes(account.plan)) {
+      try {
+        localStorage.setItem('fopilot:pending-plan', account.plan)
+      } catch (error) {
+        console.error('Не вдалося зберегти демо-тариф акаунта', error)
+      }
+    }
     const users = readUsers()
     const existing = users.find((user) => user.uid === account.uid)
     if (!existing) localStorage.setItem(usersKey, JSON.stringify([...users, account]))

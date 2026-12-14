@@ -99,7 +99,7 @@ function SocialActions({ remember = true, onError, beforeSignIn }) {
       <p className="auth-modal-note">Оберіть тестовий акаунт {modalProvider === 'google' ? 'Google' : 'GitHub'} для локальної демо-сесії.</p>
       <div className="google-accounts">{demoProviderAccounts[modalProvider].map((account) => <button key={account.uid} className="google-account" type="button" disabled={Boolean(pendingProvider)} onClick={() => finishSignIn(modalProvider, account)}>
         <span className="google-avatar">{account.displayName.slice(0, 1)}</span>
-        <span><b>{account.displayName}</b><small>{account.email}</small></span>
+        <span><b>{account.displayName}{account.plan === 'business' && <em className="auth-business-plan-badge">Business</em>}</b><small>{account.email}</small></span>
       </button>)}</div>
       <p className="auth-modal-note">Це тестові локальні акаунти; вхід не звертається до провайдера.</p>
     </Modal>}
